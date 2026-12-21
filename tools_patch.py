@@ -52,4 +52,10 @@ if os.path.exists(plist):
         p = p.replace("</dict>\n</plist>", add + "</dict>\n</plist>", 1)
         open(plist, "w", encoding="utf-8").write(p)
 
+# ---------------- disable lint-vital (crashes on some plugins in CI)
+for rb in glob.glob("android/build.gradle*"):
+    b = open(rb, encoding="utf-8").read()
+    b += "\nsubprojects {\n    tasks.configureEach {\n        if (name.startsWith(\"lintVital\")) {\n            enabled = false\n        }\n    }\n}\n"
+    open(rb, "w", encoding="utf-8").write(b)
+
 print("patched")
