@@ -310,6 +310,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool _redirected = false;
   bool _awaitResult = false;
   String _stage = '';
+  bool _failed = false;
 
   @override
   void initState() {
@@ -317,7 +318,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(onPageFinished: _onPage))
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageStarted: (_) {
+          if (_failed && mounted) setState(() => _failed = false);
+        },
+        onWebResourceError: (e) {
+          if (e.isForMainFrame != false && mounted) {
+            setState(() => _failed = true);
+          }
+        },
+        onPageFinished: _onPage,
+      ))
       ..loadRequest(Uri.parse('${hrBase}EmployeeHomePage.aspx'));
     incoming.addListener(_onIncoming);
     WidgetsBinding.instance.addPostFrameCallback((_) => _setup());
@@ -543,6 +554,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
         actions: [
           IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'تحديث الصفحة',
+              onPressed: _reload),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.menu),
+            tooltip: 'صفحات المعهد',
+            onSelected: (f) => web.loadRequest(Uri.parse('$hrBase$f')),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                  value: 'EmployeeHomePage.aspx', child: Text('الرئيسية')),
+              PopupMenuItem(
+                  value: 'ViewVacation.aspx', child: Text('الإجازات')),
+              PopupMenuItem(
+                  value: 'AddVacation.aspx', child: Text('إضافة إجازة')),
+              PopupMenuItem(
+                  value: 'ViewMission.aspx', child: Text('المأموريات')),
+              PopupMenuItem(
+                  value: 'AddMission.aspx', child: Text('إضافة مأمورية')),
+              PopupMenuItem(
+                  value: 'ViewTodayAttend.aspx', child: Text('حضور اليوم')),
+            ],
+          ),
+          IconButton(
               icon: const Icon(Icons.edit_calendar),
               tooltip: 'تسجيل',
               onPressed: () => _showSheet()),
@@ -552,8 +586,34 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   MaterialPageRoute(builder: (_) => const SettingsPage()))),
         ],
       ),
-      body: WebViewWidget(controller: web),
+      body: Stack(children: [
+        WebViewWidget(controller: web),
+        if (_failed)
+          Container(
+            color: Colors.white,
+            alignment: Alignment.center,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('موقع المعهد مش بيفتح دلوقتي',
+                  style: TextStyle(fontSize: 18)),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                  onPressed: _reload,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('جرّب تاني')),
+            ]),
+          ),
+      ]),
     );
+  }
+
+  Future<void> _reload() async {
+    if (_failed) setState(() => _failed = false);
+    final u = await web.currentUrl();
+    if (u == null || u.isEmpty || u.startsWith('data:') || u == 'about:blank') {
+      await web.loadRequest(Uri.parse('${hrBase}EmployeeHomePage.aspx'));
+    } else {
+      await web.loadRequest(Uri.parse(u));
+    }
   }
 }
 
