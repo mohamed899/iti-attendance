@@ -309,6 +309,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   DateTime _jobDate = DateTime.now();
   bool _redirected = false;
   bool _awaitResult = false;
+  String _stage = '';
 
   @override
   void initState() {
@@ -430,6 +431,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _job = c;
     _redirected = false;
     _awaitResult = false;
+    _stage = '';
     _jobDate = (c == 'vacation') ? now.add(const Duration(days: 1)) : now;
     final target = switch (c) {
       'mission' => '${hrBase}AddMission.aspx',
@@ -473,11 +475,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         return;
       }
       final job = _job;
-      _job = null;
       if (job == 'mission') {
-        _awaitResult = true;
-        await web.runJavaScript(_missionJs(_jobDate));
-      } else if (job == 'vacation') {
+        if (_stage == '') {
+          // اختيار "فتره" بيعمل postback وتحميل الصفحة تاني، فنستنى ونملا بعدها
+          _stage = 'radio';
+          await web.runJavaScript(_missionRadioJs);
+          Future.delayed(const Duration(seconds: 6), () {
+            if (_stage == 'radio' && _job == 'mission') _submitMission();
+          });
+          return;
+        }
+        await _submitMission();
+        return;
+      }
+      _job = null;
+      if (job == 'vacation') {
         _awaitResult = true;
         await web.runJavaScript(_vacationJs(_jobDate, submit: true));
       } else {
@@ -507,6 +519,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
       );
     }
+  }
+
+  Future<void> _submitMission() async {
+    _job = null;
+    _stage = '';
+    _awaitResult = true;
+    await web.runJavaScript(_missionFillJs(_jobDate));
   }
 
   void _toast(String m) {
@@ -541,21 +560,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 // ---------------------------------------------------------------- JS
 String _q(String s) => jsonEncode(s);
 
-String _missionJs(DateTime d) => '''
+const _missionRadioJs = '''
+(function(){
+  var r=document.querySelector('[id\$="RadioButtonList1_1"]');
+  if(r&&!r.checked){r.click();}
+})();
+''';
+
+String _missionFillJs(DateTime d) => '''
 (function(){
   function q(s){return document.querySelector('[id\$="'+s+'"]');}
-  var r=q('RadioButtonList1_1'); if(!r) return;
-  r.checked=true; r.click();
-  setTimeout(function(){
-    var from=q('txt_Date');
-    var all=[].slice.call(document.querySelectorAll('input[type=text]'));
-    var to=all.filter(function(e){return /date/i.test(e.id)&&e!==from;})[0];
-    from.value=${_q(fmtDate(d))};
-    if(to) to.value=${_q(fmtDate(d))};
-    q('TextBox1').value=${_q(Store.jehha)};
-    q('TextBox2').value=${_q(Store.gharad)};
-    setTimeout(function(){q('btn_AddMission').click();},600);
-  },1500);
+  var from=q('txt_Date');
+  var all=[].slice.call(document.querySelectorAll('input[type=text]'));
+  var to=all.filter(function(e){return /date/i.test(e.id)&&e!==from;})[0];
+  from.value=${_q(fmtDate(d))};
+  if(to) to.value=${_q(fmtDate(d))};
+  q('TextBox1').value=${_q(Store.jehha)};
+  q('TextBox2').value=${_q(Store.gharad)};
+  setTimeout(function(){q('btn_AddMission').click();},500);
 })();
 ''';
 
