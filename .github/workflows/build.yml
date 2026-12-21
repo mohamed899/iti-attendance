@@ -30,6 +30,13 @@ jobs:
       - name: Patch Android and iOS config
         run: python3 tools_patch.py
 
+      - name: Use fixed signing key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+
       - run: flutter pub get
 
       - name: Build release APK
