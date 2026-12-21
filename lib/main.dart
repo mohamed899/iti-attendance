@@ -317,7 +317,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(onPageFinished: _onPage))
-      ..loadRequest(Uri.parse(loginUrl));
+      ..loadRequest(Uri.parse('${hrBase}EmployeeHomePage.aspx'));
     incoming.addListener(_onIncoming);
     WidgetsBinding.instance.addPostFrameCallback((_) => _setup());
   }
@@ -442,6 +442,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   // ---- page automation
   Future<void> _onPage(String url) async {
     final u = url.toLowerCase();
+    // بعد اللوجين نفتح صفحة تقرير موقف الموظف كصفحة رئيسية
+    if (_job == null && u.contains('application.aspx')) {
+      web.loadRequest(Uri.parse('${hrBase}EmployeeHomePage.aspx'));
+      return;
+    }
     if (_job != null) {
       final isLogin = u.contains('intlogin') && !u.contains('appstart');
       if (isLogin) {
@@ -454,6 +459,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (u.contains('application.aspx')) {
           _toast('تم تسجيل الدخول.');
           _job = null;
+          web.loadRequest(Uri.parse('${hrBase}EmployeeHomePage.aspx'));
         }
         return;
       }
