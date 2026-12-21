@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate platform folders
+        run: flutter create --platforms=android,ios --org eg.gov.iti --project-name iti_attendance .
+
+      - name: Patch Android and iOS config
+        run: python3 tools_patch.py
+
+      - run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk iti-attendance.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest iti-attendance.apk --title "ITI Attendance" --notes "Latest build" --latest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iti-attendance-apk
+          path: iti-attendance.apk
