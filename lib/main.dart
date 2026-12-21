@@ -174,7 +174,7 @@ class Monitor {
     LocationSettings s;
     if (Platform.isAndroid) {
       s = AndroidSettings(
-        accuracy: LocationAccuracy.balanced,
+        accuracy: LocationAccuracy.medium,
         distanceFilter: 50,
         intervalDuration: const Duration(minutes: 2),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
